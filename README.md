@@ -139,12 +139,18 @@ Hooks run before or after releases for ChatOps notifications, issue tracking, an
 
 See the [Plugin Development Guide](https://www.semrel.io/guide/plugin-development/) for a step-by-step tutorial on writing custom plugins.
 
-All plugins communicate via:
+> **BREAKING CHANGE:** Since the gRPC plugin transport ([ADR-001](https://github.com/SemRels/semrel/blob/main/docs/adr/ADR-001-grpc-plugin-transport.md),
+> tracked in [SemRels/semrel#431](https://github.com/SemRels/semrel/issues/431)), plugins speak **only** gRPC.
+> The former env/stdout/exit-code protocol has been removed. Upgrade the semrel core and all plugins together.
 
-- **Environment variables** → plugin: release context (`SEMREL_*`) and plugin config (`SEMREL_PLUGIN_*`)
-- **stdout** (analyzers only): JSON analysis result
-- **stderr**: logs and `plugin_schema_version=N` announcement
-- **Exit code**: 0 = success, non-zero = abort release
+All plugins communicate with the core via gRPC ([hashicorp/go-plugin](https://github.com/hashicorp/go-plugin)):
+
+- **Contract**: `semantic_release.v1` in [SemRels/semrel-api](https://github.com/SemRels/semrel-api); each plugin serves the service of its category plus `MetadataPlugin`
+- **Handshake**: the core starts the plugin with `SEMREL_PLUGIN=semrel-v1`; the plugin answers with one handshake line on stdout and serves gRPC on `127.0.0.1`
+- **Release context**: typed `ReleaseContext` per call; `args` from `.semrel.yaml` arrive in `ReleaseContext.config`
+- **Settings**: `SEMREL_PLUGIN_<KEY>` environment variables remain a valid source for settings and secrets (e.g. CI tokens)
+- **Errors**: typed `error_message` fields or gRPC status codes; logs go to stderr
+- **Manual testing**: `semrel plugin call <path|name> --phase <phase> [--arg key=value]`; running a plugin binary directly only supports `--version` and `--info`
 
 ---
 
